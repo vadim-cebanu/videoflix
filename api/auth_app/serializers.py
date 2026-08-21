@@ -7,13 +7,16 @@ GENERIC_ERROR = "Please check your input and try again!"
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
-    """Validate and create a user, requiring a matching password confirmation."""
     confirmed_password = serializers.CharField(write_only=True)
 
     class Meta:
         model = User
         fields = ["username", "email", "password", "confirmed_password"]
-        extra_kwargs = {"password": {"write_only": True}, "email": {"required": True}}
+        extra_kwargs = {
+            "password": {"write_only": True}, 
+            "email": {"required": True},
+            "username": {"required": False}
+        }
 
     def validate(self, attrs):
         if attrs["password"] != attrs["confirmed_password"]:
@@ -27,21 +30,21 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop("confirmed_password")
-        user = User(username=validated_data["username"], email=validated_data["email"])
+        email = validated_data["email"]
+        username = validated_data.get("username") or email
+
+        user = User(username=username, email=email, is_active=False)
         user.set_password(validated_data["password"])
         user.save()
         return user
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-    """Obtain a token pair using either username or email."""
     email = serializers.EmailField(required=False)
     password = serializers.CharField(write_only=True)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # TokenObtainPairSerializer.__init__ re-creates self.fields[username_field]
-        # as required at runtime, overriding any class-level declaration above.
         self.fields[self.username_field].required = False
 
     def validate(self, attrs):
