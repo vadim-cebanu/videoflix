@@ -1,3 +1,151 @@
-from django.shortcuts import render
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.db import transaction
+from django.utils.http import urlsafe_base64_decode
+import django_rq
+from rest_framework import status
+from rest_framework.request import Request
+from rest_framework.views import APIView
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+from .serializers import RegistrationSerializer, CustomTokenObtainPairSerializer
+from .functions import send_activation_email
 
-# Create your views here.
+User = get_user_model()
+
+COOKIE_SECURE = not settings.DEBUG
+COOKIE_DOMAIN = None if settings.DEBUG else ".vadimcebanu.dev"
+
+
+class RegistrationView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegistrationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        user = serializer.save()
+        # Queue the email only after the DB transaction is committed
+        transaction.on_commit(
+            lambda: django_rq.get_queue("default").enqueue(send_activation_email, user.pk)
+        )
+        return Response(
+            {"detail": "User created successfully. Please check your email."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ActivateAccountView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, uidb64, token):
+        user = self._get_user(uidb64)
+        if user is None or not default_token_generator.check_token(user, token):
+            return Response(
+                {"message": "Invalid or expired activation link."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if user.is_active:
+            return Response({"message": "Account is already activated."})
+
+        user.is_active = True
+        user.save(update_fields=["is_active"])
+        return Response({"message": "Account successfully activated."})
+
+    def _get_user(self, uidb64):
+        """Decode the uid back into a User, or None if it is invalid."""
+        try:
+            uid = urlsafe_base64_decode(uidb64).decode()
+            return User.objects.get(pk=uid)
+        except (User.DoesNotExist, ValueError, TypeError):
+            return None
+
+
+class CookieTokenObtainPairView(TokenObtainPairView):
+
+    serializer_class = CustomTokenObtainPairSerializer
+
+    def post(self, request: Request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        refresh = serializer.validated_data["refresh"]
+        access = serializer.validated_data["access"]
+
+        response = Response({"message": "Login Successfully!"})
+        response.set_cookie(
+            key="access_token",
+            value=str(access),
+            httponly=True,
+            secure=COOKIE_SECURE,
+            samesite="Lax",
+            domain=COOKIE_DOMAIN,
+        )
+        response.set_cookie(
+            key="refresh_token",
+            value=str(refresh),
+            httponly=True,
+            secure=COOKIE_SECURE,
+            samesite="Lax",
+            domain=COOKIE_DOMAIN,
+        )
+        return response
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+
+    def post(self, request: Request, *args, **kwargs):
+        refresh_token = request.COOKIES.get("refresh_token")
+        if refresh_token is None:
+            return Response(
+                {"detail": "Refresh token not found!"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = self.get_serializer(data={"refresh": refresh_token})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError:
+            return Response(
+                {"detail": "Refresh token invalid!"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        access_token = serializer.validated_data.get("access")
+        response = Response({"message": "access token refreshed!"})
+        response.set_cookie(
+            key="access_token",
+            value=access_token,
+            httponly=True,
+            secure=COOKIE_SECURE,
+            samesite="Lax",
+            domain=COOKIE_DOMAIN,
+        )
+        return response
+
+
+class LogoutView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        refresh_token = request.COOKIES.get("refresh_token")
+        if refresh_token:
+            try:
+                RefreshToken(refresh_token).blacklist()
+            except TokenError:
+                pass
+
+        response = Response({
+            "detail": "Log-Out successfully! All Tokens will be deleted. "
+                      "Refresh token is now invalid."
+        })
+        response.delete_cookie("access_token", domain=COOKIE_DOMAIN)
+        response.delete_cookie("refresh_token", domain=COOKIE_DOMAIN)
+        return response
