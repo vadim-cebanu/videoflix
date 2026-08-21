@@ -82,4 +82,4 @@ yarn-error.log*
 *.bin
 *.pt
 models/
-.cache/
+.cache/staticfiles/
