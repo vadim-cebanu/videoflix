@@ -1,5 +1,4 @@
 services:
-
   db:
     image: postgres:latest
     container_name: videoflix_database
@@ -9,20 +8,19 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql
-
+  
   redis:
     image: redis:latest
     container_name: videoflix_redis
     volumes:
       - redis_data:/data
-
+    
   web:
     build:
       context: .
       dockerfile: backend.Dockerfile
     env_file: .env
     container_name: videoflix_backend
-
     volumes:
       - .:/app
       - videoflix_media:/app/media
@@ -35,8 +33,28 @@ services:
       - db
       - redis
 
+  mailhog:
+    image: mailhog/mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
-
+  worker:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    entrypoint: []
+    command: python manage.py rqworker default
+    env_file: .env
+    container_name: videoflix_worker
+    volumes:
+      - .:/app
+      - videoflix_media:/app/media
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - db
+      - redis
 
 volumes:
   postgres_data:
