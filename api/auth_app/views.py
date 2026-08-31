@@ -12,8 +12,13 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from .serializers import RegistrationSerializer, CustomTokenObtainPairSerializer
-from .functions import send_activation_email
+from .serializers import (
+    RegistrationSerializer,
+    CustomTokenObtainPairSerializer,
+    PasswordResetSerializer,
+    PasswordConfirmSerializer,
+)
+from .functions import send_activation_email, send_password_reset_email
 
 User = get_user_model()
 
@@ -58,6 +63,56 @@ class ActivateAccountView(APIView):
         user.is_active = True
         user.save(update_fields=["is_active"])
         return Response({"message": "Account successfully activated."})
+
+    def _get_user(self, uidb64):
+        """Decode the uid back into a User, or None if it is invalid."""
+        try:
+            uid = urlsafe_base64_decode(uidb64).decode()
+            return User.objects.get(pk=uid)
+        except (User.DoesNotExist, ValueError, TypeError):
+            return None
+
+
+class PasswordResetView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"]
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            user = None
+
+        if user is not None:
+            django_rq.get_queue("default").enqueue(send_password_reset_email, user.pk)
+
+        return Response({"detail": "An email has been sent to reset your password."})
+
+
+class PasswordConfirmView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request, uidb64, token):
+        serializer = PasswordConfirmSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        user = self._get_user(uidb64)
+        if user is None or not default_token_generator.check_token(user, token):
+            return Response(
+                {"detail": "Invalid or expired reset link."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        return Response({"detail": "Your Password has been successfully reset."})
 
     def _get_user(self, uidb64):
         """Decode the uid back into a User, or None if it is invalid."""

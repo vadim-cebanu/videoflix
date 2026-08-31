@@ -49,7 +49,7 @@ def send_activation_email(user_id):
 
 def send_password_reset_email(user_id):
     user = User.objects.get(pk=user_id)
-    link = build_link(user, "password_confirm")
+    link = build_link(user, "confirm_password")
     _send_templated_email(
         user, "Reset your Videoflix password", "password_reset", "reset_link", link
     )
