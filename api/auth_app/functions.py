@@ -15,7 +15,7 @@ LOGO_PATH = settings.BASE_DIR / "assets" / "Logo.png"
 def build_link(user, path: str):
     uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    return f"{settings.FRONTEND_URL}/pages/auth/{path}.html?uid={uidb64}&token={token}"
+    return f"{settings.FRONTEND_URL}/pages/auth/confirm_password.html?uid={uidb64}&token={token}"
 
 def _send_templated_email(user, subject, template, link_context_key, link):
     context = {"username": user.username, link_context_key: link}
