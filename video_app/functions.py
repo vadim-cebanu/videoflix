@@ -3,18 +3,35 @@ import os
 import django_rq
 from django.conf import settings
 from .models import Movie
+
 RESOLUTIONS = {"480p": 480, "720p": 720, "1080p": 1080}
+
 
 def encode_resolution(source_path: str, output_dir: str, height: int) -> None:
     os.makedirs(output_dir, exist_ok=True)
-    subprocess.run([
-        "ffmpeg", "-i", source_path,
-        "-vf", f"scale=-2:{height}", "-c:v", "h264", "-c:a", "aac",
-        "-hls_time", "6", "-hls_playlist_type", "vod",
-        "-hls_segment_filename", f"{output_dir}/%03d.ts",
-        f"{output_dir}/index.m3u8",
-        ], check=True)
-    
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-i",
+            source_path,
+            "-vf",
+            f"scale=-2:{height}",
+            "-c:v",
+            "h264",
+            "-c:a",
+            "aac",
+            "-hls_time",
+            "6",
+            "-hls_playlist_type",
+            "vod",
+            "-hls_segment_filename",
+            f"{output_dir}/%03d.ts",
+            f"{output_dir}/index.m3u8",
+        ],
+        check=True,
+    )
+
+
 def encode_movie_to_hls(movie_id: int) -> None:
     movie = Movie.objects.get(pk=movie_id)
     movie.status = "processing"
