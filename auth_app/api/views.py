@@ -18,7 +18,7 @@ from .serializers import (
     PasswordResetSerializer,
     PasswordConfirmSerializer,
 )
-from .functions import send_activation_email, send_password_reset_email
+from ..functions import send_activation_email, send_password_reset_email
 
 User = get_user_model()
 
@@ -197,10 +197,12 @@ class LogoutView(APIView):
             except TokenError:
                 pass
 
-        response = Response({
-            "detail": "Log-Out successfully! All Tokens will be deleted. "
-                      "Refresh token is now invalid."
-        })
+        response = Response(
+            {
+                "detail": "Log-Out successfully! All Tokens will be deleted. "
+                "Refresh token is now invalid."
+            }
+        )
         response.delete_cookie("access_token", domain=COOKIE_DOMAIN)
         response.delete_cookie("refresh_token", domain=COOKIE_DOMAIN)
         return response
