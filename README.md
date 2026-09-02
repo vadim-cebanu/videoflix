@@ -5,6 +5,20 @@ registration/authentication (JWT via HTTP-only cookies), email confirmation and 
 reset, and video management with automatic transcoding to HLS (adaptive streaming) using
 ffmpeg, processed asynchronously via a Redis-backed job queue (django-rq).
 
+## Table of contents
+
+- [Tech stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Getting started](#getting-started)
+  - [1. Clone the repository](#1-clone-the-repository)
+  - [2. Configure environment variables](#2-configure-environment-variables)
+  - [3. Build and start the containers](#3-build-and-start-the-containers)
+  - [4. Access the application](#4-access-the-application)
+- [How video processing works](#how-video-processing-works)
+- [Main API endpoints](#main-api-endpoints)
+- [Useful commands](#useful-commands)
+- [Troubleshooting](#troubleshooting)
+
 ## Tech stack
 
 - Python 3.12 / Django 6.1 / Django REST Framework
@@ -55,14 +69,6 @@ Open `.env` and review/update the variables:
 | `FRONTEND_URL` | Base URL of the frontend app, used to build activation/password-reset links |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of origins allowed to call the API |
 | `SUPPORT_EMAIL` | Support contact email shown in outgoing emails (optional, has a default) |
-
-`FRONTEND_URL` and `CORS_ALLOWED_ORIGINS` are required and not present in
-`.env.template` by default — add them, for example:
-
-```
-FRONTEND_URL=http://localhost:4200
-CORS_ALLOWED_ORIGINS=http://localhost:4200
-```
 
 #### Generating a `SECRET_KEY`
 
