@@ -11,6 +11,8 @@ from .views import (
     PasswordResetView,
     PasswordConfirmView,
 )
+from video_app.views import HLSManifestView, HLSSegmentView
+from video_app.serializers import MovieListView
 
 urlpatterns = [
     path("register/", RegistrationView.as_view(), name="register"),
@@ -24,4 +26,7 @@ urlpatterns = [
         PasswordConfirmView.as_view(),
         name="password_confirm",
     ),
+    path("video/", MovieListView.as_view()),
+    path("video/<int:movie_id>/<str:resolution>/index.m3u8", HLSManifestView.as_view()),
+    path("video/<int:movie_id>/<str:resolution>/<str:segment>/", HLSSegmentView.as_view()),
 ]
