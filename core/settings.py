@@ -48,7 +48,7 @@ INSTALLED_APPS = [
     'django_rq',
     'rest_framework',
     'rest_framework_simplejwt',
-    'api.auth_app',
+    'auth_app',
     'video_app',
     'corsheaders'
 ]
@@ -183,7 +183,7 @@ SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "info@vadimcebanu.dev")
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'api.auth_app.authentication.CookieJWTAuthentication',
+        'auth_app.authentication.CookieJWTAuthentication',
     ),
 }
 
