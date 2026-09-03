@@ -1,3 +1,5 @@
+"""Background job that transcodes an uploaded movie into HLS renditions via ffmpeg."""
+
 import subprocess
 import os
 import django_rq
@@ -8,6 +10,7 @@ RESOLUTIONS = {"480p": 480, "720p": 720, "1080p": 1080}
 
 
 def encode_resolution(source_path: str, output_dir: str, height: int) -> None:
+    """Transcode `source_path` into an HLS playlist at `height` under `output_dir`."""
     os.makedirs(output_dir, exist_ok=True)
     subprocess.run(
         [
@@ -33,6 +36,7 @@ def encode_resolution(source_path: str, output_dir: str, height: int) -> None:
 
 
 def encode_movie_to_hls(movie_id: int) -> None:
+    """Encode the movie's source file into every resolution, updating its status."""
     movie = Movie.objects.get(pk=movie_id)
     movie.status = "processing"
     movie.save()

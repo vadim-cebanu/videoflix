@@ -1,3 +1,5 @@
+"""URL routes for the video_app API."""
+
 from django.urls import path
 
 from .serializers import MovieListView

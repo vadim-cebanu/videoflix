@@ -1,7 +1,11 @@
+"""Models for uploaded movies and their HLS encoding status."""
+
 from django.db import models
 
 
 class Movie(models.Model):
+    """An uploaded movie and the state of its HLS transcoding pipeline."""
+
     STATUS_CHOISES = [
         ("pending", "Pending"),
         ("processing", "Processing"),
@@ -18,4 +22,5 @@ class Movie(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
+        """Return the movie's title."""
         return self.title

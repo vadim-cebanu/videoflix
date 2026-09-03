@@ -1,3 +1,5 @@
+"""Views serving HLS manifests and segments for encoded movies."""
+
 import os
 from django.conf import settings
 from django.http import FileResponse, Http404
@@ -10,9 +12,12 @@ ALLOWED_RESOLUTIONS = {"480p", "720p", "1080p"}
 
 
 class HLSManifestView(APIView):
+    """Serve the HLS playlist (.m3u8) for a movie at a given resolution."""
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request, movie_id, resolution):
+        """Return the manifest file, or the movie's processing status if not ready."""
         if resolution not in ALLOWED_RESOLUTIONS:
             raise Http404("Unknown resolution.")
         movie = Movie.objects.filter(pk=movie_id).first()
@@ -26,9 +31,12 @@ class HLSManifestView(APIView):
 
 
 class HLSSegmentView(APIView):
+    """Serve an individual HLS video segment (.ts) for a movie."""
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request, movie_id, resolution, segment):
+        """Return the requested segment file, guarding against path traversal."""
         if resolution not in ALLOWED_RESOLUTIONS:
             raise Http404("Unknown resolution.")
         if "/" in segment or ".." in segment:
