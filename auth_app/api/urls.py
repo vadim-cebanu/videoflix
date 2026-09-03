@@ -1,3 +1,5 @@
+"""URL routes for the auth_app API."""
+
 from django.urls import path
 from .views import (
     RegistrationView,

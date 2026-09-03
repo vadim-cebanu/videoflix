@@ -1,3 +1,5 @@
+"""Helpers for building account links and sending Videoflix account emails."""
+
 from email.mime.image import MIMEImage
 
 from django.conf import settings
@@ -14,12 +16,14 @@ LOGO_PATH = settings.BASE_DIR / "assets" / "Logo.png"
 
 
 def build_link(user, path: str):
+    """Build a signed frontend confirmation URL (uid + token) for `user`."""
     uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
     return f"{settings.FRONTEND_URL}/pages/auth/confirm_password.html?uid={uidb64}&token={token}"
 
 
 def _send_templated_email(user, subject, template, link_context_key, link):
+    """Render the text/html email templates for `template` and send them to `user`."""
     context = {"username": user.username, link_context_key: link}
 
     text_content = render_to_string(f"emails/{template}.txt", context)
@@ -42,6 +46,7 @@ def _send_templated_email(user, subject, template, link_context_key, link):
 
 
 def send_activation_email(user_id):
+    """Send the account activation email to the user with `user_id`."""
     user = User.objects.get(pk=user_id)
     link = build_link(user, "activate")
     _send_templated_email(
@@ -50,6 +55,7 @@ def send_activation_email(user_id):
 
 
 def send_password_reset_email(user_id):
+    """Send the password reset email to the user with `user_id`."""
     user = User.objects.get(pk=user_id)
     link = build_link(user, "confirm_password")
     _send_templated_email(

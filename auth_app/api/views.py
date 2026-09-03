@@ -1,3 +1,5 @@
+"""API views for registration, activation, login, logout, and password reset."""
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
@@ -27,10 +29,12 @@ COOKIE_DOMAIN = None if settings.DEBUG else ".vadimcebanu.dev"
 
 
 class RegistrationView(APIView):
+    """Register a new user and queue their activation email."""
 
     permission_classes = [AllowAny]
 
     def post(self, request):
+        """Create the user and enqueue the activation email once the transaction commits."""
         serializer = RegistrationSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -47,10 +51,12 @@ class RegistrationView(APIView):
 
 
 class ActivateAccountView(APIView):
+    """Activate a user account from an emailed uid/token link."""
 
     permission_classes = [AllowAny]
 
     def get(self, request, uidb64, token):
+        """Validate the uid/token pair and mark the account active."""
         user = self._get_user(uidb64)
         if user is None or not default_token_generator.check_token(user, token):
             return Response(
@@ -74,10 +80,12 @@ class ActivateAccountView(APIView):
 
 
 class PasswordResetView(APIView):
+    """Send a password reset email if the given address matches a user."""
 
     permission_classes = [AllowAny]
 
     def post(self, request):
+        """Queue the reset email; always respond as if the email was sent to avoid leaking accounts."""
         serializer = PasswordResetSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -95,10 +103,12 @@ class PasswordResetView(APIView):
 
 
 class PasswordConfirmView(APIView):
+    """Set a new password from an emailed uid/token link."""
 
     permission_classes = [AllowAny]
 
     def post(self, request, uidb64, token):
+        """Validate the uid/token pair and update the user's password."""
         serializer = PasswordConfirmSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -124,10 +134,12 @@ class PasswordConfirmView(APIView):
 
 
 class CookieTokenObtainPairView(TokenObtainPairView):
+    """Log in and set the access/refresh JWTs as HttpOnly cookies."""
 
     serializer_class = CustomTokenObtainPairSerializer
 
     def post(self, request: Request, *args, **kwargs):
+        """Authenticate the credentials and return the tokens via cookies instead of the body."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         refresh = serializer.validated_data["refresh"]
@@ -154,8 +166,10 @@ class CookieTokenObtainPairView(TokenObtainPairView):
 
 
 class CookieTokenRefreshView(TokenRefreshView):
+    """Refresh the access token cookie using the refresh token cookie."""
 
     def post(self, request: Request, *args, **kwargs):
+        """Read the refresh token from cookies and issue a new access token cookie."""
         refresh_token = request.COOKIES.get("refresh_token")
         if refresh_token is None:
             return Response(
@@ -186,10 +200,12 @@ class CookieTokenRefreshView(TokenRefreshView):
 
 
 class LogoutView(APIView):
+    """Log out by blacklisting the refresh token and clearing auth cookies."""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
+        """Blacklist the refresh token, if present, and delete both auth cookies."""
         refresh_token = request.COOKIES.get("refresh_token")
         if refresh_token:
             try:
