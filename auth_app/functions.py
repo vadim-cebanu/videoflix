@@ -15,11 +15,21 @@ User = get_user_model()
 LOGO_PATH = settings.BASE_DIR / "assets" / "Logo.png"
 
 
-def build_link(user, path: str):
-    """Build a signed frontend confirmation URL (uid + token) for `user`."""
+def _build_signed_link(user, page: str):
+    """Build a signed frontend URL (uid + token) pointing at `page`.html."""
     uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    return f"{settings.FRONTEND_URL}/pages/auth/confirm_password.html?uid={uidb64}&token={token}"
+    return f"{settings.FRONTEND_URL}/pages/auth/{page}.html?uid={uidb64}&token={token}"
+
+
+def build_activation_link(user):
+    """Build the signed frontend URL for activating `user`'s account."""
+    return _build_signed_link(user, "activate")
+
+
+def build_password_reset_link(user):
+    """Build the signed frontend URL for confirming `user`'s password reset."""
+    return _build_signed_link(user, "confirm_password")
 
 
 def _send_templated_email(user, subject, template, link_context_key, link):
@@ -48,7 +58,7 @@ def _send_templated_email(user, subject, template, link_context_key, link):
 def send_activation_email(user_id):
     """Send the account activation email to the user with `user_id`."""
     user = User.objects.get(pk=user_id)
-    link = build_link(user, "activate")
+    link = build_activation_link(user)
     _send_templated_email(
         user, "Activate your Videoflix account", "activation", "activation_link", link
     )
@@ -57,7 +67,7 @@ def send_activation_email(user_id):
 def send_password_reset_email(user_id):
     """Send the password reset email to the user with `user_id`."""
     user = User.objects.get(pk=user_id)
-    link = build_link(user, "confirm_password")
+    link = build_password_reset_link(user)
     _send_templated_email(
         user, "Reset your Videoflix password", "password_reset", "reset_link", link
     )
